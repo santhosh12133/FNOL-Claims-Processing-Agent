@@ -4,6 +4,7 @@ extractor.py
 Reads FNOL documents (.txt/.pdf/.docx) and images (.jpg/.jpeg/.png/.webp)
 and extracts known fields with a label-aware, deterministic parser.
 """
+
 import re
 from pathlib import Path
 
@@ -31,24 +32,54 @@ except ImportError:
 FIELD_SCHEMA = {
     "policyInformation": {
         "policyNumber": ["Policy Number", "Policy No", "Policy #", "Policy ID"],
-        "policyholderName": ["Policyholder Name", "Policy Holder Name", "Name of Insured", "Insured Name"],
-        "effectiveDates": ["Effective Dates", "Policy Effective Dates", "Policy Period", "Policy Dates"],
+        "policyholderName": [
+            "Policyholder Name",
+            "Policy Holder Name",
+            "Name of Insured",
+            "Insured Name",
+        ],
+        "effectiveDates": [
+            "Effective Dates",
+            "Policy Effective Dates",
+            "Policy Period",
+            "Policy Dates",
+        ],
     },
     "incidentInformation": {
         "date": ["Date of Loss", "Incident Date", "Loss Date", "Date of Incident"],
         "time": ["Time of Loss", "Incident Time", "Loss Time", "Time of Incident"],
-        "location": ["Location of Loss", "Incident Location", "Loss Location", "Location of Incident"],
-        "description": ["Description of Accident", "Accident Description", "Incident Description", "Description"],
+        "location": [
+            "Location of Loss",
+            "Incident Location",
+            "Loss Location",
+            "Location of Incident",
+        ],
+        "description": [
+            "Description of Accident",
+            "Accident Description",
+            "Incident Description",
+            "Description",
+        ],
     },
     "involvedParties": {
         "claimant": ["Claimant", "Insured Driver", "Driver Name", "Claimant Name"],
         "thirdParties": ["Third Parties", "Third Party", "Other Parties"],
-        "contactDetails": ["Contact Details", "Contact Phone", "Contact Information", "Phone Number"],
+        "contactDetails": [
+            "Contact Details",
+            "Contact Phone",
+            "Contact Information",
+            "Phone Number",
+        ],
     },
     "assetDetails": {
         "assetType": ["Asset Type", "Vehicle Type", "Body Type"],
         "assetId": ["Asset ID", "VIN", "Vehicle ID", "Vehicle Identification Number"],
-        "estimatedDamage": ["Estimated Damage", "Damage Estimate", "Estimated Loss", "Estimated Repair Cost"],
+        "estimatedDamage": [
+            "Estimated Damage",
+            "Damage Estimate",
+            "Estimated Loss",
+            "Estimated Repair Cost",
+        ],
     },
     "otherMandatoryFields": {
         "claimType": ["Claim Type", "Type of Claim"],
@@ -70,8 +101,20 @@ MANDATORY_FIELDS = [
 ]
 
 _EMPTY_VALUES = {
-    "", "n/a", "n.a.", "na", "none", "-", "--", "unknown", "tbd",
-    "none provided", "not provided", "not available", "nil", "null",
+    "",
+    "n/a",
+    "n.a.",
+    "na",
+    "none",
+    "-",
+    "--",
+    "unknown",
+    "tbd",
+    "none provided",
+    "not provided",
+    "not available",
+    "nil",
+    "null",
 }
 
 
@@ -138,7 +181,8 @@ def _read_image_text(path: Path) -> str:
     """Extract text from a claim image using the bundled RapidOCR runtime."""
     if Image is None or RapidOCR is None:
         raise RuntimeError(
-            "Image OCR dependencies are not installed. Install with: pip install Pillow rapidocr-onnxruntime"
+            "Image OCR dependencies are not installed. "
+            "Install with: pip install Pillow rapidocr-onnxruntime"
         )
 
     image = Image.open(path).convert("RGB")
@@ -181,7 +225,10 @@ def read_text_from_file(filepath: str) -> str:
     if suffix in {".jpg", ".jpeg", ".png", ".webp"}:
         return _read_image_text(path)
 
-    raise ValueError(f"Unsupported file type '{suffix}'. Supported FNOL inputs are TXT, PDF, DOCX, JPG, JPEG, PNG, and WEBP.")
+    raise ValueError(
+        f"Unsupported file type '{suffix}'. Supported FNOL inputs "
+        "are TXT, PDF, DOCX, JPG, JPEG, PNG, and WEBP."
+    )
 
 
 def extract_fields(text: str) -> dict:
