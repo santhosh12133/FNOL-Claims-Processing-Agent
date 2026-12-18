@@ -127,7 +127,7 @@ def test_find_missing_fields_flags_placeholder_as_missing():
 
 def test_find_missing_fields_empty_when_all_present():
     extracted = extract_fields(CLEAN_DOC)
-    assert find_missing_fields(extracted) == []
+    assert not find_missing_fields(extracted)
 
 
 def test_inconsistent_dates_detected():
@@ -311,3 +311,21 @@ def test_pipeline_preserves_pasted_text_source_name():
     result = process_text(CLEAN_DOC, source_name="manual-entry.txt")
     assert result["sourceFile"] == "manual-entry.txt"
     assert result["recommendedRoute"] == "Fast-Track"
+
+
+@pytest.mark.parametrize("amount", ["-$500.00", "$-500", "USD 1.2.3", "500 or 900", "$1,2", "1e7", "9" * 400])
+def test_invalid_amounts_never_fast_track(amount):
+    text = CLEAN_DOC.replace("Estimated Damage: $500.00", f"Estimated Damage: {amount}")
+    result = process_text(text)
+    assert result["recommendedRoute"] == "Manual Review"
+    assert result["riskSignals"][0]["code"] == "INVALID_DAMAGE"
+    assert any("Estimated damage" in issue for issue in result["inconsistencies"])
+
+
+@pytest.mark.parametrize("amount", ["USD 1,250.50", "$1,250.50", "1250.50", "1250.50 USD"])
+def test_supported_amount_formats_agree_across_validation_and_routing(amount):
+    text = CLEAN_DOC.replace("Estimated Damage: $500.00", f"Estimated Damage: {amount}")
+    result = process_text(text)
+    assert result["recommendedRoute"] == "Fast-Track"
+    assert result["riskSignals"][0]["details"] == [1250.50]
+    assert not result["inconsistencies"]

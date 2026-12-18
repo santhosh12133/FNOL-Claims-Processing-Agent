@@ -1,21 +1,7 @@
 """Derived claim-processing metrics for reviewer dashboards and API consumers."""
 from typing import Any
 
-from .extractor import flatten_extracted
-
-# These are the fields that must be present before an automated routing decision
-# can be trusted. Keep this aligned with validator.py's mandatory-field policy.
-MANDATORY_FIELDS = {
-    "policyNumber",
-    "policyholderName",
-    "date",
-    "location",
-    "description",
-    "estimatedDamage",
-    "claimType",
-    "attachments",
-    "initialEstimate",
-}
+from .extractor import MANDATORY_FIELDS, flatten_extracted
 
 ALL_FIELDS = {
     "policyNumber",

@@ -10,6 +10,7 @@ Performs explainable FNOL data-quality checks before routing:
 - unsupported claim types
 - basic cross-field estimate consistency
 """
+import math
 import re
 from datetime import datetime
 
@@ -27,6 +28,7 @@ _CLAIM_TYPE_ALIASES = {
     "vehicle collision": "collision",
     "car accident": "collision",
     "bodily injury": "injury",
+    "personal injury": "injury",
     "property-damage": "property damage",
 }
 _EMPTY_VALUES = {"", "n/a", "n.a.", "na", "none", "-", "--", "unknown", "tbd", "nil", "null"}
@@ -47,7 +49,7 @@ def _parse_date(value):
     return None
 
 
-def _parse_money(value):
+def parse_money(value):
     """Parse common USD-style amounts without silently accepting malformed data."""
     if value is None:
         return None
@@ -55,15 +57,20 @@ def _parse_money(value):
     if raw.lower() in _EMPTY_VALUES:
         return None
 
-    # Accept $1,234.56, USD 1234.56, or 1234.56; reject multiple decimals.
-    cleaned = re.sub(r"(?i)\busd\b", "", raw)
-    cleaned = cleaned.replace(",", "").replace("$", "").strip()
-    if not re.fullmatch(r"-?\d+(?:\.\d{1,2})?", cleaned):
+    # Parse one complete amount, keeping a minus on either side of the currency.
+    match = re.fullmatch(
+        r"(?P<sign>-)?\s*(?:USD\s*)?\$?\s*(?P<after>-)?"
+        r"(?P<amount>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]{1,2})?)"
+        r"(?:\s+USD)?",
+        raw,
+        flags=re.IGNORECASE,
+    )
+    if not match or (match["sign"] and match["after"]) or raw.lower().count("usd") > 1:
         return None
-    try:
-        return float(cleaned)
-    except ValueError:
+    amount = float(match["amount"].replace(",", ""))
+    if not math.isfinite(amount):
         return None
+    return -amount if match["sign"] or match["after"] else amount
 
 
 def _normalize_claim_type(value):
@@ -97,29 +104,17 @@ def _extract_policy_bounds(value):
     return sorted(parsed[:2]) if len(parsed) >= 2 else None
 
 
-def find_inconsistencies(extracted: dict) -> list:
-    """Return human-readable data-quality issues found in the extracted fields."""
-    flat = flatten_extracted(extracted)
-    issues = []
-
-    # Date validation.
-    date_raw = flat.get("date")
-    loss_date = _parse_date(date_raw)
-    if date_raw and loss_date is None:
-        issues.append(f"Date of loss '{date_raw}' is not in a recognized date format.")
-    elif loss_date and loss_date > datetime.now():
-        issues.append(f"Date of loss '{date_raw}' is in the future.")
-
+def _check_estimates(flat, issues):
     # Financial validation.
     damage_raw = flat.get("estimatedDamage")
-    damage = _parse_money(damage_raw)
+    damage = parse_money(damage_raw)
     if damage_raw and damage is None:
         issues.append(f"Estimated damage '{damage_raw}' is not a parsable amount.")
     elif damage is not None and damage <= 0:
         issues.append("Estimated damage must be greater than zero.")
 
     estimate_raw = flat.get("initialEstimate")
-    estimate = _parse_money(estimate_raw)
+    estimate = parse_money(estimate_raw)
     if estimate_raw and estimate is None:
         issues.append(f"Initial estimate '{estimate_raw}' is not a parsable amount.")
     elif estimate is not None and estimate <= 0:
@@ -136,12 +131,28 @@ def find_inconsistencies(extracted: dict) -> list:
                 "differ by a factor of 5 or more."
             )
 
+
+def find_inconsistencies(extracted: dict) -> list:
+    """Return human-readable data-quality issues found in the extracted fields."""
+    flat = flatten_extracted(extracted)
+    issues = []
+
+    # Date validation.
+    date_raw = flat.get("date")
+    loss_date = _parse_date(date_raw)
+    if date_raw and loss_date is None:
+        issues.append(f"Date of loss '{date_raw}' is not in a recognized date format.")
+    elif loss_date and loss_date > datetime.now():
+        issues.append(f"Date of loss '{date_raw}' is in the future.")
+
+    _check_estimates(flat, issues)
+
     # Policy coverage validation.
     effective_dates = flat.get("effectiveDates")
     bounds = _extract_policy_bounds(effective_dates)
     if effective_dates and loss_date and bounds:
         start, end = bounds
-        if not (start <= loss_date <= end):
+        if loss_date < start or loss_date > end:
             issues.append(
                 f"Date of loss '{date_raw}' falls outside the policy effective period "
                 f"'{effective_dates}'."

@@ -3,6 +3,7 @@ import re
 from typing import Any
 
 from .extractor import flatten_extracted
+from .validator import parse_money
 
 FRAUD_KEYWORDS = ("fraud", "fraudulent", "staged", "inconsistent", "fabricated", "fake")
 INJURY_TYPES = {"injury", "bodily injury", "personal injury"}
@@ -14,19 +15,6 @@ ROUTES = {
     "FAST_TRACK": "Fast-Track",
     "STANDARD_REVIEW": "Standard Review",
 }
-
-
-def _parse_money(value: Any):
-    if value is None or not str(value).strip():
-        return None
-    text = str(value).strip().replace(",", "")
-    match = re.search(r"[-+]?\d+(?:\.\d+)?", text)
-    if not match:
-        return None
-    try:
-        return float(match.group())
-    except ValueError:
-        return None
 
 
 def _fraud_keyword_hits(description: Any) -> list[str]:
@@ -65,10 +53,15 @@ def classify_and_route(extracted: dict, missing_fields: list) -> dict:
         signals.append({"code": "INJURY_EXPOSURE", "severity": "high", "details": [claim_type]})
         return {"recommendedRoute": ROUTES["SPECIALIST_QUEUE"], "reasoning": "Specialist Queue is recommended because the claim involves bodily injury, which may require medical and liability review.", "riskSignals": signals}
 
+    return _route_by_damage(flat.get("estimatedDamage"))
+
+
+def _route_by_damage(raw_damage):
+    signals = []
     # Never apply the amount threshold to an invalid amount.
-    damage = _parse_money(flat.get("estimatedDamage"))
+    damage = parse_money(raw_damage)
     if damage is None or damage < 0:
-        signals.append({"code": "INVALID_DAMAGE", "severity": "high", "details": [flat.get("estimatedDamage")]})
+        signals.append({"code": "INVALID_DAMAGE", "severity": "high", "details": [raw_damage]})
         return {"recommendedRoute": ROUTES["MANUAL_REVIEW"], "reasoning": "Manual Review is required because the estimated damage cannot be reliably evaluated.", "riskSignals": signals}
 
     if damage == 0:
