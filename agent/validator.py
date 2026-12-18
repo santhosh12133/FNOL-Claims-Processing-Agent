@@ -10,6 +10,7 @@ Performs explainable FNOL data-quality checks before routing:
 - unsupported claim types
 - basic cross-field estimate consistency
 """
+
 import math
 import re
 from datetime import datetime
@@ -17,11 +18,19 @@ from datetime import datetime
 from .extractor import MANDATORY_FIELDS, flatten_extracted
 
 _DATE_FORMATS = [
-    "%m/%d/%Y", "%m-%d-%Y", "%Y-%m-%d",
-    "%B %d, %Y", "%b %d, %Y",
+    "%m/%d/%Y",
+    "%m-%d-%Y",
+    "%Y-%m-%d",
+    "%B %d, %Y",
+    "%b %d, %Y",
 ]
 _VALID_CLAIM_TYPES = {
-    "collision", "injury", "theft", "property damage", "comprehensive", "liability",
+    "collision",
+    "injury",
+    "theft",
+    "property damage",
+    "comprehensive",
+    "liability",
 }
 _CLAIM_TYPE_ALIASES = {
     "auto collision": "collision",

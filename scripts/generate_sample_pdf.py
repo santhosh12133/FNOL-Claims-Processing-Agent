@@ -6,6 +6,7 @@ prove the agent can extract fields from PDF as well as TXT input.
 
 Run: python scripts/generate_sample_pdf.py
 """
+
 from pathlib import Path
 
 from reportlab.lib.pagesizes import letter
@@ -42,9 +43,10 @@ LINES = [
 
 
 def build_pdf():
+    """Render the synthetic accident report into the sample directory."""
     OUT_PATH.parent.mkdir(exist_ok=True)
     c = canvas.Canvas(str(OUT_PATH), pagesize=letter)
-    width, height = letter
+    _, height = letter
     y = height - 72
     left_margin = 72
 

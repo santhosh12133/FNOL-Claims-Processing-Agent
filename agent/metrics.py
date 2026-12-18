@@ -1,4 +1,5 @@
 """Derived claim-processing metrics for reviewer dashboards and API consumers."""
+
 from typing import Any
 
 from .extractor import MANDATORY_FIELDS, flatten_extracted
@@ -29,13 +30,17 @@ def _present(value: Any) -> bool:
     return value is not None and bool(str(value).strip())
 
 
-def build_claim_metrics(extracted: dict, missing_fields: list, inconsistencies: list, routing: dict) -> dict:
+def build_claim_metrics(
+    extracted: dict, missing_fields: list, inconsistencies: list, routing: dict
+) -> dict:
     """Build compact, explainable metrics from an already-processed claim."""
     flat = flatten_extracted(extracted)
     extracted_count = sum(1 for field in ALL_FIELDS if _present(flat.get(field)))
     mandatory_present = sum(1 for field in MANDATORY_FIELDS if _present(flat.get(field)))
     mandatory_total = len(MANDATORY_FIELDS)
-    completeness = round((mandatory_present / mandatory_total) * 100, 1) if mandatory_total else 100.0
+    completeness = (
+        round((mandatory_present / mandatory_total) * 100, 1) if mandatory_total else 100.0
+    )
 
     route = routing.get("recommendedRoute", "")
     signals = routing.get("riskSignals") or []

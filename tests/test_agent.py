@@ -3,6 +3,7 @@ Test suite for the FNOL Claims Processing Agent.
 
 Run with: pytest -v
 """
+
 from pathlib import Path
 
 import pytest
@@ -39,11 +40,13 @@ Initial Estimate: $500.00
 
 
 def route(text):
+    """Extract and route a single test report."""
     extracted = extract_fields(text)
     return classify_and_route(extracted, find_missing_fields(extracted))
 
 
 # ---------- extractor ----------
+
 
 def test_extracts_all_expected_fields():
     extracted = extract_fields(CLEAN_DOC)
@@ -114,6 +117,7 @@ def test_multiline_description_is_captured_in_full():
 
 # ---------- validator ----------
 
+
 def test_find_missing_fields_flags_absent_mandatory_field():
     extracted = extract_fields(CLEAN_DOC.replace("Policy Number: PA-0001-2026\n", ""))
     missing = find_missing_fields(extracted)
@@ -121,7 +125,9 @@ def test_find_missing_fields_flags_absent_mandatory_field():
 
 
 def test_find_missing_fields_flags_placeholder_as_missing():
-    extracted = extract_fields(CLEAN_DOC.replace("Policy Number: PA-0001-2026", "Policy Number: N/A"))
+    extracted = extract_fields(
+        CLEAN_DOC.replace("Policy Number: PA-0001-2026", "Policy Number: N/A")
+    )
     assert "policyNumber" in find_missing_fields(extracted)
 
 
@@ -144,11 +150,15 @@ def test_written_policy_period_is_validated():
         "Effective Dates: 01/01/2026 - 01/01/2027",
         "Effective Dates: January 1, 2026 - January 1, 2027",
     )
-    assert not any("effective period" in issue for issue in find_inconsistencies(extract_fields(text)))
+    assert not any(
+        "effective period" in issue for issue in find_inconsistencies(extract_fields(text))
+    )
 
 
 def test_unparseable_policy_period_is_reported():
-    text = CLEAN_DOC.replace("Effective Dates: 01/01/2026 - 01/01/2027", "Effective Dates: someday - eventually")
+    text = CLEAN_DOC.replace(
+        "Effective Dates: 01/01/2026 - 01/01/2027", "Effective Dates: someday - eventually"
+    )
     issues = find_inconsistencies(extract_fields(text))
     assert any("could not be parsed" in issue for issue in issues)
 
@@ -185,6 +195,7 @@ def test_claim_type_alias_is_accepted():
 
 
 # ---------- router ----------
+
 
 def test_fast_track_when_clean_and_under_threshold():
     result = route(CLEAN_DOC)
@@ -313,7 +324,9 @@ def test_pipeline_preserves_pasted_text_source_name():
     assert result["recommendedRoute"] == "Fast-Track"
 
 
-@pytest.mark.parametrize("amount", ["-$500.00", "$-500", "USD 1.2.3", "500 or 900", "$1,2", "1e7", "9" * 400])
+@pytest.mark.parametrize(
+    "amount", ["-$500.00", "$-500", "USD 1.2.3", "500 or 900", "$1,2", "1e7", "9" * 400]
+)
 def test_invalid_amounts_never_fast_track(amount):
     text = CLEAN_DOC.replace("Estimated Damage: $500.00", f"Estimated Damage: {amount}")
     result = process_text(text)
